@@ -1,0 +1,20 @@
+# LLM framework
+langchain-core
+langchain-ollama
+langchain-openai          # optional provider
+langchain-google-genai    # optional provider
+
+# Validation
+pydantic
+
+# Document readers
+pypdf
+python-docx               # import name: docx
+python-dotenv             # import name: dotenv
+
+# Sample data, tests, UI, reports
+reportlab
+pytest
+streamlit
+pandas
+openpyxl

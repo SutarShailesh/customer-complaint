@@ -1,0 +1,17 @@
+# Virtual environment
+myenv/
+
+# Secrets
+.env
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated files
+output/
+logs/
+
+# Editor
+.vscode/
