@@ -1,0 +1,1 @@
+SUPPORTED_EXTENSIONS = (".txt", ".pdf", ".docx")
