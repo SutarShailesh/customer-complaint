@@ -19,7 +19,12 @@ class ComplaintExtraction(BaseModel):
     phone: Optional[str] = Field(
         default=None, description="Phone number, or null if not given")
     complaint_category: Category = Field(
-        description="Best matching category for the complaint")
+        description=(
+            "Category of the ROOT PROBLEM, not of what the customer asks for. "
+            "Billing = wrong or duplicate charges; Product Defect = item broken or faulty; "
+            "Service Quality = poor staff or support behaviour; Delivery = late, lost or "
+            "damaged shipment; Technical Issue = internet, app or device not working; "
+            "Account = login or profile problems; Other = anything else"))
     issue_description: str = Field(
         description="Short factual description of the problem, in 1-2 sentences")
     resolution_provided: Optional[str] = Field(
