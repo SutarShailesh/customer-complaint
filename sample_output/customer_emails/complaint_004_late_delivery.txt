@@ -8,6 +8,6 @@ The order details are as follows:
 Order ID | Item | Promised | Delivered
 ORD-7781 | Office chair | 2026-11-10 | 2026-11-20
 
-We are currently investigating this matter and will look into it further. We will keep you updated on any progress.
+We are currently investigating this matter and will provide an update as soon as possible.
 
 Customer Support Team

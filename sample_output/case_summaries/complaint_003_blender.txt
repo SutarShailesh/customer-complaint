@@ -1,5 +1,5 @@
-Case Overview: Rahul Verma complained about a product defect on 2026-11-22
+Case Overview: Rahul Verma complained about a product defect in his PowerMix 500 blender on 15 November 2026, stating that the jar cracked and the motor smoked on the second use, posing a safety risk.
 Key Issue: Blender broke on second use, jar cracked, motor smoking, safety risk
 Action Taken: None
 Current Status: Escalated
-Recommended Next Action: Review and escalate to a manager immediately due to safety risk
+Recommended Next Action: Review and escalate to a manager for further investigation and resolution.
