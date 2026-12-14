@@ -44,14 +44,22 @@ def test_business_rule_escalates_open_case():
     assert normalize_extraction(_extraction()).case_status == "Open"
 
 
-def test_attachment_grounding():
+def test_grounding_checks_values_against_document():
+    doc = "Email: rahul.verma@example.com\nPhone: +91 99300 45678\nAttachments: invoice"
+
+    # LLM typo in the email -> replaced by the one email really in the document
+    fixed = ground_extraction(_extraction(email="rahl.verma@example.com"), doc)
+    assert fixed.email == "rahul.verma@example.com"
+
+    # Phone not in the document -> removed; phone in the document -> kept
+    assert ground_extraction(_extraction(phone="+91 11111 22222"), doc).phone is None
+    assert ground_extraction(_extraction(phone="+91 99300 45678"), doc).phone == "+91 99300 45678"
+
+    # Attachment claim: removed if the text never mentions one, kept if it does, never invented
     claimed = _extraction(supporting_document_available=True)
-    # No attachment in the text -> the LLM's claim is removed
     assert ground_extraction(claimed, "My order was late.").supporting_document_available is False
-    # Attachment mentioned -> the claim stays
-    assert ground_extraction(claimed, "Attachments: invoice").supporting_document_available is True
-    # Never invents a True
-    assert ground_extraction(_extraction(), "Attachments: invoice").supporting_document_available is False
+    assert ground_extraction(claimed, doc).supporting_document_available is True
+    assert ground_extraction(_extraction(), doc).supporting_document_available is False
 
 
 def test_email_guardrail_catches_rule_breaks():
@@ -66,6 +74,14 @@ def test_email_guardrail_catches_rule_breaks():
     # "resolved" is fine when the case really is Resolved
     resolved = _email("Dear Test User,\nYour issue has been resolved.\n\nCustomer Support Team")
     assert check_email(resolved, _extraction(case_status="Resolved")) == []
+
+    # Pasting the customer's own sentence back is caught; a real reply is not
+    doc = "Description: My card was charged Rs 799 twice for the November plan on 1 November."
+    copied = _email("Dear Test User,\nMy card was charged Rs 799 twice for the November plan "
+                    "on 1 November.\n\nCustomer Support Team")
+    assert check_email(copied, _extraction(), doc) == [
+        "copies the customer's own sentences instead of replying"]
+    assert check_email(good, _extraction(), doc) == []
 
 
 def test_safe_template_email_passes_guardrail():

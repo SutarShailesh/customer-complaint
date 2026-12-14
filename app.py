@@ -19,7 +19,9 @@ from src.pipeline import process_batch
 from src.reporting import write_outputs
 
 st.set_page_config(page_title="Complaint Processor", layout="wide")
-st.title("AI Customer Complaint & Case Processing")
+st.title("Complaint Processor")
+st.caption("Upload customer complaints (.txt, .pdf, .docx). For each one you get "
+           "structured data, a reply email and an internal case summary.")
 
 
 @st.cache_resource
@@ -29,20 +31,12 @@ def get_chains(provider: str, model: str):
     return build_chains(get_llm(settings), settings.max_retries)
 
 
-# ---- settings (sidebar) ----
+# ---- settings (workers come from .env; provider/model hidden under "Advanced") ----
 try:
     base = Settings.from_env()
 except ValueError as e:
     st.error(f"Bad settings in .env: {e}")
     st.stop()
-
-with st.sidebar:
-    st.header("Settings")
-    providers = sorted(DEFAULT_MODELS)
-    provider = st.selectbox("Provider", providers, index=providers.index(base.provider))
-    default_model = base.model if provider == base.provider else DEFAULT_MODELS[provider]
-    model = st.text_input("Model", value=default_model)
-    workers = st.slider("Workers", 1, 8, min(base.max_workers, 8))
 
 # ---- upload and process ----
 files = st.file_uploader(
@@ -50,6 +44,12 @@ files = st.file_uploader(
     type=[ext.lstrip(".") for ext in SUPPORTED_EXTENSIONS],
     accept_multiple_files=True,
 )
+
+with st.expander("Advanced settings"):
+    providers = sorted(DEFAULT_MODELS)
+    provider = st.selectbox("Provider", providers, index=providers.index(base.provider))
+    default_model = base.model if provider == base.provider else DEFAULT_MODELS[provider]
+    model = st.text_input("Model", value=default_model)
 
 if st.button("Process", type="primary", disabled=not files):
     try:
@@ -67,8 +67,14 @@ if st.button("Process", type="primary", disabled=not files):
             path.write_bytes(f.getvalue())
             paths.append(path)
 
-        with st.spinner(f"Processing {len(paths)} file(s)..."):
-            results = process_batch(paths, chains, workers)
+        bar = st.progress(0.0, text=f"Processing 0 / {len(paths)} files...")
+
+        def show_progress(result, done: int, total: int) -> None:
+            """Called by process_batch after each file finishes."""
+            bar.progress(done / total,
+                         text=f"{done} / {total} done (last: {result.source_file}, {result.status})")
+
+        results = process_batch(paths, chains, base.max_workers, on_done=show_progress)
 
     try:
         report = write_outputs(results, base.output_dir)

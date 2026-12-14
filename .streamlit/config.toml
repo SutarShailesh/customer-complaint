@@ -1,0 +1,4 @@
+[client]
+# Hide Streamlit's developer menu (Deploy, Rerun, Clear cache, Record screen...)
+# so end users only see the app itself
+toolbarMode = "minimal"

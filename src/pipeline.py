@@ -6,6 +6,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from typing import Callable
 
 from langchain_core.runnables import Runnable
 
@@ -16,8 +17,11 @@ logger = logging.getLogger(__name__)
 
 # Words that show a file really is attached ("Attachments: ...", "I have enclosed ...")
 _ATTACHMENT_WORDS = re.compile(r"attach|enclos", re.IGNORECASE)
+_EMAIL_PATTERN = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
-INTERNAL_LABELS = ("case status", "case_status", "escalation_required", "complaint_category")
+INTERNAL_LABELS = tuple(
+    label for name in ComplaintExtraction.model_fields if "_" in name
+    for label in (name, name.replace("_", " ")))
 
 # Fixed, safe status sentences for the template email (nothing is invented)
 STATUS_MESSAGES = {
@@ -39,18 +43,57 @@ def normalize_extraction(extraction: ComplaintExtraction) -> ComplaintExtraction
     return extraction
 
 
+def _digits(value: str) -> str:
+    return re.sub(r"\D", "", value)
+
+
 def ground_extraction(extraction: ComplaintExtraction, text: str) -> ComplaintExtraction:
-    """Grounding check: no attachment claim unless the text mentions one.
-    It only turns True into False; it never invents a True."""
+    """Grounding checks: values the LLM copies must really be in the document.
+    - email: must appear in the text; otherwise use the only email in the text, or null
+    - phone: its digits must appear in the text; otherwise null
+    - attachment: no attachment claim unless the text mentions one
+    These only correct or remove values, using the document itself; nothing is invented."""
+    updates = {}
+
+    emails_in_text = {e.lower(): e for e in _EMAIL_PATTERN.findall(text)}
+    if extraction.email and extraction.email.lower() not in emails_in_text:
+        # e.g. LLM typo "rahl.verma@..." while the document says "rahul.verma@..."
+        updates["email"] = next(iter(emails_in_text.values())) if len(emails_in_text) == 1 else None
+
+    if extraction.phone:
+        phone_digits = _digits(extraction.phone)
+        if not phone_digits or phone_digits not in _digits(text):
+            updates["phone"] = None
+
     if extraction.supporting_document_available and not _ATTACHMENT_WORDS.search(text):
-        return extraction.model_copy(update={"supporting_document_available": False})
-    return extraction
+        updates["supporting_document_available"] = False
+
+    return extraction.model_copy(update=updates) if updates else extraction
 
 
-def check_email(email: CustomerEmail, extraction: ComplaintExtraction) -> list[str]:
+def _normalize(value: str) -> str:
+    return " ".join(value.lower().split())
+
+
+def _copies_customer_text(body: str, document: str, min_words: int = 6) -> bool:
+    """True if a whole sentence of 6+ words from the document appears word for word
+    in the email. Only words made of letters count, so quoting a table row
+    ("ORD-7781 | Office chair | ...") is allowed."""
+    body = _normalize(body)
+    for piece in re.split(r"[.!?\n]", document):
+        piece = _normalize(re.sub(r"^\s*[\w ]+:", "", piece))  # drop "Description:" style labels
+        if len(re.findall(r"[a-z]+", piece)) >= min_words and piece in body:
+            return True
+    return False
+
+
+def check_email(email: CustomerEmail, extraction: ComplaintExtraction,
+                document: str = "") -> list[str]:
     """Email guardrail: hard rules checked in code. Returns problems (empty list = OK)."""
     body = email.body.lower()
     problems = []
+    if document and _copies_customer_text(email.body, document):
+        problems.append("copies the customer's own sentences instead of replying")
     if extraction.case_status != "Resolved" and re.search(r"\bresolved\b", body):
         problems.append("says 'resolved' but case is not Resolved")
     if "refund" in body and "refund" not in (extraction.resolution_provided or "").lower():
@@ -93,7 +136,12 @@ def process_document(path: str | Path, chains: dict[str, Runnable]) -> DocumentR
 
         extraction = chains["extraction"].invoke({"document": text})
         extraction = normalize_extraction(extraction)
-        extraction = ground_extraction(extraction, text)
+        grounded = ground_extraction(extraction, text)
+        fixed = [f for f in ("email", "phone", "supporting_document_available")
+                 if getattr(grounded, f) != getattr(extraction, f)]
+        if fixed:
+            logger.info("%s: grounding corrected %s", path.name, ", ".join(fixed))
+        extraction = grounded
         result.extraction = extraction
 
         # Compliments and questions: keep the extraction, skip email + summary
@@ -112,7 +160,7 @@ def process_document(path: str | Path, chains: dict[str, Runnable]) -> DocumentR
 
         # Guardrail with self-correction: check -> retry with feedback -> safe template
         email = output["email"]
-        problems = check_email(email, extraction)
+        problems = check_email(email, extraction, text)
         if problems:
             logger.info("%s: email broke rules (%s), regenerating",
                         path.name, "; ".join(problems))
@@ -120,7 +168,7 @@ def process_document(path: str | Path, chains: dict[str, Runnable]) -> DocumentR
                 email = chains["email_retry"].invoke(
                     {"extraction": extraction, "document": text,
                      "feedback": _feedback(problems)})
-                problems = check_email(email, extraction)
+                problems = check_email(email, extraction, text)
             except Exception as e:  # a failed fix attempt must not fail the whole document
                 logger.warning("%s: email retry failed: %s", path.name, e)
         if problems:
@@ -150,9 +198,15 @@ def process_document(path: str | Path, chains: dict[str, Runnable]) -> DocumentR
 
 # ---------- many documents ----------
 
-def process_batch(paths: list[Path], chains: dict[str, Runnable],
-                  max_workers: int = 4) -> list[DocumentResult]:
-    """Process many files at the same time using a thread pool."""
+def process_batch(paths: list[Path], chains: dict[str, Runnable], max_workers: int = 4,
+                  on_done: Callable[[DocumentResult, int, int], None] | None = None,
+                  ) -> list[DocumentResult]:
+    """Process many files at the same time using a thread pool.
+
+    on_done(result, done, total) is optional and is called after each file,
+    e.g. to update a progress bar. It runs in the calling thread (this loop),
+    not in a worker thread, so it can safely update a UI.
+    """
     results: list[DocumentResult] = []
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         futures = [pool.submit(process_document, p, chains) for p in paths]
@@ -160,5 +214,7 @@ def process_batch(paths: list[Path], chains: dict[str, Runnable],
         for future in as_completed(futures):
             # never raises: process_document catches every error itself
             results.append(future.result())
+            if on_done:
+                on_done(results[-1], len(results), len(paths))
     # finish order is random, so sort to get a stable report
     return sorted(results, key=lambda r: r.source_file)
