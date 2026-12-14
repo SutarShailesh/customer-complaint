@@ -14,8 +14,11 @@ CaseStatus = Literal["Open", "In Progress", "Resolved", "Escalated", "Closed"]
 class ComplaintExtraction(BaseModel):
     """Structured fields the LLM extracts from one complaint document."""
 
-    customer_name: str = Field(description="Full name of the customer")
-    email: str = Field(description="Customer email address")
+    # Optional: a complaint without a name or email must not fail the whole document
+    customer_name: Optional[str] = Field(
+        default=None, description="Full name of the customer, or null if not given")
+    email: Optional[str] = Field(
+        default=None, description="Customer email address, or null if not given")
     phone: Optional[str] = Field(
         default=None, description="Phone number, or null if not given")
     complaint_category: Category = Field(
@@ -35,7 +38,8 @@ class ComplaintExtraction(BaseModel):
         description="True if the customer asks for a manager, threatens legal action, "
                     "or there is a safety risk")
     supporting_document_available: bool = Field(
-        description="True if attachments or evidence (photo, invoice, screenshot) are mentioned")
+        description="True ONLY if the document has an 'Attachments' line or says a file "
+                    "is attached. A table inside the document is NOT an attachment.")
     case_status: CaseStatus = Field(
         description="Current status of the case as stated in the document")
 

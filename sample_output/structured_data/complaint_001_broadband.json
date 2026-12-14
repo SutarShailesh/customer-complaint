@@ -1,0 +1,12 @@
+{
+  "customer_name": "Priya Sharma",
+  "email": "priya.sharma@example.com",
+  "phone": "+91 98200 12345",
+  "complaint_category": "Technical Issue",
+  "issue_description": "My broadband connection drops 5-6 times every day since 15 November. I work from home and keep missing meetings.",
+  "resolution_provided": "Technician visit booked for 24 November",
+  "is_complaint": true,
+  "escalation_required": false,
+  "supporting_document_available": true,
+  "case_status": "In Progress"
+}

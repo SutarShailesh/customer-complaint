@@ -57,8 +57,8 @@ def _report_row(result: DocumentResult) -> dict:
     ext = result.extraction
     if ext:
         row.update(
-            customer_name=ext.customer_name,
-            email=ext.email,
+            customer_name=ext.customer_name or "",
+            email=ext.email or "",
             phone=ext.phone or "",
             complaint_category=ext.complaint_category,
             case_status=ext.case_status,

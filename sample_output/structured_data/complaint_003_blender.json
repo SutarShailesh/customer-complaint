@@ -1,0 +1,12 @@
+{
+  "customer_name": "Rahul Verma",
+  "email": "rahl.verma@example.com",
+  "phone": "+91 99300 45678",
+  "complaint_category": "Product Defect",
+  "issue_description": "Blender broke on second use, jar cracked, motor smoking, safety risk",
+  "resolution_provided": null,
+  "is_complaint": true,
+  "escalation_required": true,
+  "supporting_document_available": true,
+  "case_status": "Escalated"
+}

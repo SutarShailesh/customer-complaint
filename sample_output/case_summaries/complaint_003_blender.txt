@@ -1,0 +1,5 @@
+Case Overview: Rahul Verma complained about a product defect on 2026-11-22
+Key Issue: Blender broke on second use, jar cracked, motor smoking, safety risk
+Action Taken: None
+Current Status: Escalated
+Recommended Next Action: Review and escalate to a manager immediately due to safety risk

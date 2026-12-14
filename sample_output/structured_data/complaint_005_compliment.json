@@ -1,0 +1,12 @@
+{
+  "customer_name": "Meera Iyer",
+  "email": "meera.iyer@example.com",
+  "phone": null,
+  "complaint_category": "Other",
+  "issue_description": "Thank you for the quick help",
+  "resolution_provided": "Great service, keep it up!",
+  "is_complaint": false,
+  "escalation_required": false,
+  "supporting_document_available": false,
+  "case_status": "Closed"
+}

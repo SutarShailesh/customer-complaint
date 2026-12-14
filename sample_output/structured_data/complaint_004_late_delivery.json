@@ -1,0 +1,12 @@
+{
+  "customer_name": "Sneha Kulkarni",
+  "email": "sneha.k@example.com",
+  "phone": "+91 97690 11223",
+  "complaint_category": "Delivery",
+  "issue_description": "Order delivered 10 days late, extra express delivery charge not provided",
+  "resolution_provided": null,
+  "is_complaint": true,
+  "escalation_required": false,
+  "supporting_document_available": false,
+  "case_status": "Open"
+}

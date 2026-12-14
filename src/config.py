@@ -11,12 +11,13 @@ load_dotenv()  # copy .env values into os.environ (real env vars win)
 
 SUPPORTED_EXTENSIONS = (".txt", ".pdf", ".docx")
 
-# Default model per provider (openai / gemini / mock added in Steps 8-9)
+# Default model per provider (change any of them with LLM_MODEL in .env)
 DEFAULT_MODELS = {
     "ollama": "llama3.2",
     "openai": "gpt-4o-mini",
     "gemini": "gemini-3.5-flash-lite",
 }
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -31,6 +32,7 @@ class Settings:
     max_retries: int = 2
     log_level: str = "INFO"
     requests_per_minute: int = 0      # 0 = no rate limit
+    ollama_base_url: str = "http://localhost:11434"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -51,4 +53,5 @@ class Settings:
             max_retries=int(os.getenv("MAX_RETRIES", "2")),
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
             requests_per_minute=int(os.getenv("REQUESTS_PER_MINUTE", "0")),
+            ollama_base_url=os.getenv("OLLAMA_BASE_URL") or "http://localhost:11434",
         )

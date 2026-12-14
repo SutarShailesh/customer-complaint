@@ -1,6 +1,7 @@
 """
-Prompt templates. Each system message starts with "TASK: ..." so the
-mock LLM (Step 9) can tell which task it is answering.
+Prompt templates. Each system message starts with "TASK: ..." so the task
+is obvious in logs and traces, and ends with {format_instructions}
+(the JSON schema built from the Pydantic model).
 """
 from langchain_core.prompts import ChatPromptTemplate
 
@@ -16,6 +17,7 @@ EXTRACTION_PROMPT = ChatPromptTemplate.from_messages([
      "{format_instructions}"),
     ("human", "Document:\n\n{document}"),
 ])
+
 EMAIL_PROMPT = ChatPromptTemplate.from_messages([
     ("system",
      "TASK: EMAIL\n"
@@ -27,11 +29,13 @@ EMAIL_PROMPT = ChatPromptTemplate.from_messages([
      "- Say the issue is resolved ONLY if case_status is \"Resolved\".\n"
      "- Do not mention internal labels such as case_status, escalation_required "
      "or complaint_category.\n"
-     "- Address the customer by name. Be polite and clear, under 150 words.\n"
+     "- Address the customer by name; if customer_name is null, write \"Dear Customer\". "
+     "Be polite and clear, under 150 words.\n"
      "- End the body with exactly: Customer Support Team\n"
      "- Return ONLY a JSON object, no extra text.\n\n"
      "{format_instructions}"),
-    ("human", "Extracted data:\n{extraction_json}\n\nOriginal document:\n{document}"),
+    # {feedback} is empty, except when an email is regenerated after breaking a rule
+    ("human", "Extracted data:\n{extraction_json}\n\nOriginal document:\n{document}{feedback}"),
 ])
 
 SUMMARY_PROMPT = ChatPromptTemplate.from_messages([
@@ -39,11 +43,13 @@ SUMMARY_PROMPT = ChatPromptTemplate.from_messages([
      "TASK: SUMMARY\n"
      "You write a short internal case summary for the support team.\n"
      "Rules:\n"
-     "- Describe the customer's request in the same terms they used.\n"
-     "- If the customer asks for a refund, recommend reviewing the request; do not decide it.\n"
      "- Be factual and neutral. Use only facts from the extracted data and the document.\n"
-     "- Do not recommend refunds or compensation unless the document mentions them.\n"
-     "- If no action has been taken, set action_taken to \"None\".\n"
+     "- Describe the customer's request in the same terms they used.\n"
+     "- action_taken: copy resolution_provided from the extracted data; "
+     "write \"None\" only if it is null.\n"
+     "- current_status: copy case_status from the extracted data.\n"
+     "- recommended_next_action: one concrete step that fits the current status; "
+     "recommend only what the document itself supports.\n"
      "- Return ONLY a JSON object, no extra text.\n\n"
      "{format_instructions}"),
     ("human", "Extracted data:\n{extraction_json}\n\nOriginal document:\n{document}"),

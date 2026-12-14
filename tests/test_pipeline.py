@@ -1,15 +1,17 @@
 """
-Tests. 5 run offline in seconds; 4 use the real LLM (shared batch, ~3 min).
-Run:  pytest -v
+Tests. 8 run offline in under a second; 4 use the real LLM (shared batch, ~3 min).
+Run all:          pytest -v
+Run fast only:    pytest -v -m "not llm"
 """
 import csv
 
 import pytest
 
-from src.loaders import (DocumentLoadError, load_document, split_complaint_records)
-from src.pipeline import normalize_extraction
+from src.loaders import DocumentLoadError, load_document, split_complaint_records
+from src.pipeline import (STATUS_MESSAGES, check_email, ground_extraction,
+                          normalize_extraction, safe_template_email)
 from src.reporting import REPORT_COLUMNS, write_outputs
-from src.schemas import ComplaintExtraction
+from src.schemas import ComplaintExtraction, CustomerEmail
 
 
 def _extraction(**changes) -> ComplaintExtraction:
@@ -20,6 +22,10 @@ def _extraction(**changes) -> ComplaintExtraction:
                 supporting_document_available=False, case_status="Open")
     data.update(changes)
     return ComplaintExtraction(**data)
+
+
+def _email(body: str) -> CustomerEmail:
+    return CustomerEmail(subject="Test", body=body)
 
 
 def _by_name(results, name):
@@ -36,6 +42,38 @@ def test_business_rule_escalates_open_case():
     assert normalize_extraction(
         _extraction(escalation_required=True, case_status="Resolved")).case_status == "Resolved"
     assert normalize_extraction(_extraction()).case_status == "Open"
+
+
+def test_attachment_grounding():
+    claimed = _extraction(supporting_document_available=True)
+    # No attachment in the text -> the LLM's claim is removed
+    assert ground_extraction(claimed, "My order was late.").supporting_document_available is False
+    # Attachment mentioned -> the claim stays
+    assert ground_extraction(claimed, "Attachments: invoice").supporting_document_available is True
+    # Never invents a True
+    assert ground_extraction(_extraction(), "Attachments: invoice").supporting_document_available is False
+
+
+def test_email_guardrail_catches_rule_breaks():
+    good = _email("Dear Test User,\nWe are reviewing your case.\n\nCustomer Support Team")
+    assert check_email(good, _extraction()) == []
+
+    problems = check_email(
+        _email("Dear Test User,\nThe case_status is now resolved. A refund is on its way."),
+        _extraction())  # status Open, no refund given
+    assert len(problems) == 4  # false "resolved", refund, internal label, missing sign-off
+
+    # "resolved" is fine when the case really is Resolved
+    resolved = _email("Dear Test User,\nYour issue has been resolved.\n\nCustomer Support Team")
+    assert check_email(resolved, _extraction(case_status="Resolved")) == []
+
+
+def test_safe_template_email_passes_guardrail():
+    for status in STATUS_MESSAGES:
+        extraction = _extraction(case_status=status, customer_name=None)
+        email = safe_template_email(extraction)
+        assert email.body.startswith("Dear Customer,")  # name missing -> safe greeting
+        assert check_email(email, extraction) == []
 
 
 def test_loads_all_three_formats(sample_dir):
@@ -72,6 +110,7 @@ def test_split_txt_without_headings():
 # ---------- real LLM (shared batch) ----------
 # Assert stable facts (name, email, status), not exact LLM wording
 
+@pytest.mark.llm
 def test_valid_extraction(batch_results):
     ext = _by_name(batch_results, "complaint_001_broadband.pdf").extraction
     assert isinstance(ext, ComplaintExtraction)
@@ -80,12 +119,14 @@ def test_valid_extraction(batch_results):
     assert ext.is_complaint is True
 
 
+@pytest.mark.llm
 def test_compliment_is_skipped(batch_results):
     result = _by_name(batch_results, "complaint_005_compliment.pdf")
     assert result.status == "skipped"
     assert result.email is None and result.summary is None
 
 
+@pytest.mark.llm
 def test_bad_file_does_not_stop_batch(batch_results):
     statuses = {r.source_file: r.status for r in batch_results}
     assert len(batch_results) == 6
@@ -93,6 +134,7 @@ def test_bad_file_does_not_stop_batch(batch_results):
     assert sum(s == "success" for s in statuses.values()) == 4
 
 
+@pytest.mark.llm
 def test_csv_and_json_counts(batch_results, tmp_path):
     write_outputs(batch_results, tmp_path)
 

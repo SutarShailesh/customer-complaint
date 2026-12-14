@@ -16,7 +16,7 @@ from pathlib import Path
 
 from src.chains import build_chains
 from src.config import DEFAULT_MODELS, Settings
-from src.llm import get_llm
+from src.llm import ensure_llm_ready, get_llm
 from src.loaders import discover_documents
 from src.pipeline import process_batch
 from src.reporting import write_outputs
@@ -78,13 +78,14 @@ def setup_logging(level: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
 
-    # ---- startup: settings, logging, input files, LLM ----
+    # ---- startup: settings, logging, input files, LLM (fail fast, exit code 2) ----
     try:
         settings = build_settings(args)
         setup_logging(settings.log_level)
         paths = discover_documents(settings.data_dir)
+        ensure_llm_ready(settings)  # Ollama running + model pulled
         chains = build_chains(get_llm(settings), settings.max_retries)
-    except (FileNotFoundError, ValueError, ImportError) as e:
+    except (FileNotFoundError, ValueError, ImportError, ConnectionError) as e:
         logger.error("Startup failed: %s", e)
         return 2
 
@@ -98,7 +99,11 @@ def main(argv: list[str] | None = None) -> int:
     # ---- run ----
     start = time.perf_counter()
     results = process_batch(paths, chains, settings.max_workers)
-    report = write_outputs(results, settings.output_dir)
+    try:
+        report = write_outputs(results, settings.output_dir)
+    except OSError as e:  # e.g. PermissionError when the CSV is open in Excel
+        logger.error("Could not write outputs (is final_report.csv open in Excel?): %s", e)
+        return 1
 
     counts = Counter(r.status for r in results)
     logger.info("Done in %.1f sec: %d success, %d skipped, %d failed",

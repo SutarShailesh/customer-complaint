@@ -4,13 +4,12 @@ Shared pytest fixtures. LLM tests use the real model from .env (Ollama by defaul
 import shutil
 from pathlib import Path
 
-import httpx
 import pytest
 
 from scripts.make_sample_data import create_sample_data
 from src.chains import build_chains
 from src.config import Settings
-from src.llm import get_llm
+from src.llm import ensure_llm_ready, get_llm
 from src.loaders import discover_documents
 from src.pipeline import process_batch
 
@@ -27,13 +26,12 @@ def sample_dir() -> Path:
 
 @pytest.fixture(scope="session")
 def llm_chains():
-    """Real LLM chains from .env. Skips LLM tests if Ollama is not running."""
+    """Real LLM chains from .env. Skips LLM tests if the model is not available."""
     settings = Settings.from_env()
-    if settings.provider == "ollama":
-        try:
-            httpx.get("http://localhost:11434", timeout=3)
-        except httpx.HTTPError:
-            pytest.skip("Ollama is not running")
+    try:
+        ensure_llm_ready(settings)
+    except (ConnectionError, ValueError) as e:
+        pytest.skip(str(e))
     return build_chains(get_llm(settings), settings.max_retries)
 
 
