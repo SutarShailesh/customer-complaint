@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         settings = build_settings(args)
         setup_logging(settings.log_level)
         paths = discover_documents(settings.data_dir)
-        chains = build_chains(get_llm(settings))
+        chains = build_chains(get_llm(settings), settings.max_retries)
     except (FileNotFoundError, ValueError, ImportError) as e:
         logger.error("Startup failed: %s", e)
         return 2

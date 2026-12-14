@@ -7,13 +7,18 @@ from langchain_core.runnables import Runnable, RunnableLambda, RunnableParallel
 
 from src.prompts import EMAIL_PROMPT, EXTRACTION_PROMPT, SUMMARY_PROMPT
 from src.schemas import CaseSummary, ComplaintExtraction, CustomerEmail
+from langchain_core.exceptions import OutputParserException
 
 
-def _structured_chain(prompt: ChatPromptTemplate, llm: Runnable, model_cls) -> Runnable:
-    """prompt -> llm -> parse JSON into model_cls (raises if invalid)."""
+def _structured_chain(prompt: ChatPromptTemplate, llm: Runnable, model_cls,
+                      max_retries: int) -> Runnable:
+    """prompt -> llm -> parser, retried only when the LLM returns bad JSON."""
     parser = PydanticOutputParser(pydantic_object=model_cls)
-    # partial() fills {format_instructions} once, so callers pass only the data
-    return prompt.partial(format_instructions=parser.get_format_instructions()) | llm | parser
+    chain = prompt.partial(format_instructions=parser.get_format_instructions()) | llm | parser
+    return chain.with_retry(
+        retry_if_exception_type=(OutputParserException,),
+        stop_after_attempt=max_retries + 1,  # first try + retries
+    )
 
 
 def _to_generation_input(inputs: dict) -> dict:
@@ -24,14 +29,12 @@ def _to_generation_input(inputs: dict) -> dict:
     }
 
 
-def build_chains(llm: Runnable) -> dict[str, Runnable]:
+def build_chains(llm: Runnable, max_retries: int = 2) -> dict[str, Runnable]:
     """Return the extraction chain and the parallel email + summary chain."""
-    extraction = _structured_chain(EXTRACTION_PROMPT, llm, ComplaintExtraction)
-    email = _structured_chain(EMAIL_PROMPT, llm, CustomerEmail)
-    summary = _structured_chain(SUMMARY_PROMPT, llm, CaseSummary)
+    extraction = _structured_chain(EXTRACTION_PROMPT, llm, ComplaintExtraction, max_retries)
+    email = _structured_chain(EMAIL_PROMPT, llm, CustomerEmail, max_retries)
+    summary = _structured_chain(SUMMARY_PROMPT, llm, CaseSummary, max_retries)
 
-    # Same input goes to both branches; output is {"email": ..., "summary": ...}
     generation = RunnableLambda(_to_generation_input) | RunnableParallel(
         email=email, summary=summary)
-
     return {"extraction": extraction, "generation": generation}

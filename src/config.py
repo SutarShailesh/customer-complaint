@@ -14,8 +14,9 @@ SUPPORTED_EXTENSIONS = (".txt", ".pdf", ".docx")
 # Default model per provider (openai / gemini / mock added in Steps 8-9)
 DEFAULT_MODELS = {
     "ollama": "llama3.2",
+    "openai": "gpt-4o-mini",
+    "gemini": "gemini-3.5-flash-lite",
 }
-
 
 @dataclass(frozen=True)
 class Settings:
