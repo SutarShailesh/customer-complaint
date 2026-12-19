@@ -1,0 +1,8 @@
+Date: 2026-11-22
+Customer Name: Rahul Verma
+Email: rahul.verma@example.com
+Phone: +91 99300 45678
+Subject: Blender broke on second use
+Description: I bought the PowerMix 500 blender on 15 November. On the second use the jar cracked and the motor started smoking. This is a safety risk. I have emailed twice with no reply. I want this escalated to a manager immediately.
+Current Status: Open
+Attachments: Photo of the cracked jar, purchase invoice

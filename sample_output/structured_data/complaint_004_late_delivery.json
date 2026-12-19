@@ -1,0 +1,12 @@
+{
+  "customer_name": "Sneha Kulkarni",
+  "email": "sneha.k@example.com",
+  "phone": "+91 97690 11223",
+  "complaint_category": "Delivery",
+  "issue_description": "I paid extra for express delivery but my order arrived 10 days after the promised date. Order details are in the table below. I would like a refund of the Rs 499 express delivery charge.",
+  "resolution_provided": null,
+  "is_complaint": true,
+  "escalation_required": false,
+  "supporting_document_available": false,
+  "case_status": "Open"
+}
