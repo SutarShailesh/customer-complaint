@@ -4,6 +4,9 @@ A GenAI document-processing workflow that reads customer complaint documents (`.
 
 Built for the **GenAI Development Program – Final Evaluation, Project 1: AI-Powered Document Processing & Business Workflow**.
 
+- **Presentation:** [docs/Customer_Complaint_ShaileshSutar.pptx](docs/Customer_Complaint_ShaileshSutar.pptx)
+- **Demo video (5 min, live run):** [docs/Customer_Complaint_ShaileshSutar.mp4](docs/Customer_Complaint_ShaileshSutar.mp4)
+
 ---
 
 ## Problem Statement
@@ -23,6 +26,7 @@ For every document in `data/`, the system:
 7. **Writes** JSON and TXT outputs plus one row per document in `final_report.csv`.
 
 There are two entry points that share the same pipeline:
+
 - `main.py`, a command-line batch run.
 - `app.py`, a Streamlit upload page with CSV and Excel downloads.
 
@@ -59,36 +63,36 @@ Each LLM step is its own chain: `prompt | llm | parser`, retried on bad JSON. Th
 
 ### Modules
 
-| Module | Responsibility |
-|---|---|
-| `src/config.py` | Loads `.env`; holds a frozen `Settings` dataclass and the default model per provider |
-| `src/schemas.py` | Pydantic models: `ComplaintExtraction`, `CustomerEmail`, `CaseSummary`, `DocumentResult` |
-| `src/loaders.py` | TXT, PDF and DOCX readers, `DocumentLoadError`, file discovery, splitting a TXT into complaint records |
-| `src/prompts.py` | Three prompt templates (extraction, email, summary) |
-| `src/llm.py` | `get_llm()` factory: lazy imports, JSON mode for Ollama, optional rate limiter |
-| `src/chains.py` | Extraction chain plus parallel email and summary chains, retry on parse errors |
-| `src/summary_guard.py` | Selects a source-based next action, checks summary refund/amount wording, and creates a fallback summary on parse failure |
-| `src/pipeline.py` | Rules in code (escalation, attachment grounding), email guardrail with retry and safe template, `process_document()`, `process_batch()` |
-| `src/reporting.py` | JSON, email and summary files plus `final_report.csv` (15 columns) |
-| `main.py` | CLI: argparse, logging, exit codes |
-| `app.py` | Streamlit upload page |
+| Module                 | Responsibility                                                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/config.py`        | Loads `.env`; holds a frozen `Settings` dataclass and the default model per provider                                                    |
+| `src/schemas.py`       | Pydantic models: `ComplaintExtraction`, `CustomerEmail`, `CaseSummary`, `DocumentResult`                                                |
+| `src/loaders.py`       | TXT, PDF and DOCX readers, `DocumentLoadError`, file discovery, splitting a TXT into complaint records                                  |
+| `src/prompts.py`       | Three prompt templates (extraction, email, summary)                                                                                     |
+| `src/llm.py`           | `get_llm()` factory: lazy imports, JSON mode for Ollama, optional rate limiter                                                          |
+| `src/chains.py`        | Extraction chain plus parallel email and summary chains, retry on parse errors                                                          |
+| `src/summary_guard.py` | Selects a source-based next action, checks summary refund/amount wording, and creates a fallback summary on parse failure               |
+| `src/pipeline.py`      | Rules in code (escalation, attachment grounding), email guardrail with retry and safe template, `process_document()`, `process_batch()` |
+| `src/reporting.py`     | JSON, email and summary files plus `final_report.csv` (15 columns)                                                                      |
+| `main.py`              | CLI: argparse, logging, exit codes                                                                                                      |
+| `app.py`               | Streamlit upload page                                                                                                                   |
 
 ---
 
 ## Tech Stack
 
-| Area | Tools |
-|---|---|
-| Language | Python 3.10+ (verified on Windows Python 3.12.10) |
-| LLM framework | LangChain (`langchain-core`, `langchain-ollama`, optional `langchain-openai`, `langchain-google-genai`) |
-| LLM | Ollama with `llama3.2` (local and free); OpenAI or Gemini optional |
-| Structured output | Pydantic v2 + `PydanticOutputParser` |
-| Document reading | `pypdf`, `python-docx` |
-| Configuration | `python-dotenv` |
-| UI | Streamlit, pandas, openpyxl (Excel export) |
-| Testing | pytest |
-| Sample data | reportlab (PDF generation) |
-| Engineering practices | Git, logging, environment variables |
+| Area                  | Tools                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| Language              | Python 3.10+ (verified on Windows Python 3.12.10)                                                       |
+| LLM framework         | LangChain (`langchain-core`, `langchain-ollama`, optional `langchain-openai`, `langchain-google-genai`) |
+| LLM                   | Ollama with `llama3.2` (local and free); OpenAI or Gemini optional                                      |
+| Structured output     | Pydantic v2 + `PydanticOutputParser`                                                                    |
+| Document reading      | `pypdf`, `python-docx`                                                                                  |
+| Configuration         | `python-dotenv`                                                                                         |
+| UI                    | Streamlit, pandas, openpyxl (Excel export)                                                              |
+| Testing               | pytest                                                                                                  |
+| Sample data           | reportlab (PDF generation)                                                                              |
+| Engineering practices | Git, logging, environment variables                                                                     |
 
 ---
 
@@ -121,6 +125,7 @@ customer-complaint/
 │   ├── test_pipeline.py     # core tests (offline + real LLM)
 │   └── test_summary_guard.py # summary, email and fallback regression tests
 ├── data/                    # sample input documents
+├── docs/                    # presentation and demo video
 └── sample_output/           # reviewed examples + original run evidence
 ```
 
@@ -158,20 +163,20 @@ python scripts\make_sample_data.py
 
 Set these in `.env`. Command-line options override them.
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `LLM_PROVIDER` | `ollama` | `ollama`, `openai` or `gemini` |
-| `LLM_MODEL` | provider default | `llama3.2`, `gpt-4o-mini` or `gemini-3.5-flash-lite` |
-| `LLM_TEMPERATURE` | `0` | `0` gives the most predictable output (not sent to Gemini) |
-| `DATA_DIR` | `data` | Input folder (top level only) |
-| `OUTPUT_DIR` | `output` | Output folder |
-| `MAX_WORKERS` | `4` | Documents processed in parallel |
-| `MAX_RETRIES` | `2` | Extra attempts when the LLM returns invalid JSON |
-| `REQUESTS_PER_MINUTE` | `0` | LLM call limit across all threads (`0` means no limit) |
-| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` | Address of the Ollama server |
-| `OPENAI_API_KEY` | empty | Only for `LLM_PROVIDER=openai` |
-| `GOOGLE_API_KEY` | empty | Only for `LLM_PROVIDER=gemini` |
+| Variable              | Default                  | Purpose                                                    |
+| --------------------- | ------------------------ | ---------------------------------------------------------- |
+| `LLM_PROVIDER`        | `ollama`                 | `ollama`, `openai` or `gemini`                             |
+| `LLM_MODEL`           | provider default         | `llama3.2`, `gpt-4o-mini` or `gemini-3.5-flash-lite`       |
+| `LLM_TEMPERATURE`     | `0`                      | `0` gives the most predictable output (not sent to Gemini) |
+| `DATA_DIR`            | `data`                   | Input folder (top level only)                              |
+| `OUTPUT_DIR`          | `output`                 | Output folder                                              |
+| `MAX_WORKERS`         | `4`                      | Documents processed in parallel                            |
+| `MAX_RETRIES`         | `2`                      | Extra attempts when the LLM returns invalid JSON           |
+| `REQUESTS_PER_MINUTE` | `0`                      | LLM call limit across all threads (`0` means no limit)     |
+| `LOG_LEVEL`           | `INFO`                   | `DEBUG`, `INFO`, `WARNING` or `ERROR`                      |
+| `OLLAMA_BASE_URL`     | `http://localhost:11434` | Address of the Ollama server                               |
+| `OPENAI_API_KEY`      | empty                    | Only for `LLM_PROVIDER=openai`                             |
+| `GOOGLE_API_KEY`      | empty                    | Only for `LLM_PROVIDER=gemini`                             |
 
 `.env` is in `.gitignore`. API keys are never committed.
 
@@ -193,11 +198,11 @@ python main.py --help
 
 Progress is logged to the console and to `logs/app.log`.
 
-| Exit code | Meaning |
-|---|---|
-| `0` | All documents processed or skipped |
-| `1` | At least one document failed, no supported files were found, or the outputs could not be written (for example, `final_report.csv` is open in Excel) |
-| `2` | Startup failed: missing folder, bad setting, missing API key, missing package, Ollama not running, or model not pulled |
+| Exit code | Meaning                                                                                                                                             |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`       | All documents processed or skipped                                                                                                                  |
+| `1`       | At least one document failed, no supported files were found, or the outputs could not be written (for example, `final_report.csv` is open in Excel) |
+| `2`       | Startup failed: missing folder, bad setting, missing API key, missing package, Ollama not running, or model not pulled                              |
 
 ### Web app
 
@@ -223,13 +228,13 @@ pytest -v -m "not llm"     # the 24 offline tests
 
 `data/` contains 5 documents. Each one tests a different path through the workflow:
 
-| File | Format | Scenario | What it tests |
-|---|---|---|---|
-| `complaint_001_broadband.pdf` | PDF | Internet keeps dropping; technician visit booked | Technical Issue, In Progress, attachment mentioned |
-| `complaint_002_double_charge.pdf` | PDF | Charged twice, already refunded; no phone | Billing, Resolved, null phone |
-| `complaint_003_blender.txt` | TXT | Blender cracked; customer demands a manager | Product Defect; status Open → **Escalated** by the business rule |
-| `complaint_004_late_delivery.docx` | DOCX | Express order 10 days late; order details in a table | Delivery, Open, DOCX table reading, refund request not promised |
-| `complaint_005_compliment.pdf` | PDF | Thank-you note | Not a complaint → **skipped** (JSON + management summary, no email) |
+| File                               | Format | Scenario                                             | What it tests                                                       |
+| ---------------------------------- | ------ | ---------------------------------------------------- | ------------------------------------------------------------------- |
+| `complaint_001_broadband.pdf`      | PDF    | Internet keeps dropping; technician visit booked     | Technical Issue, In Progress, attachment mentioned                  |
+| `complaint_002_double_charge.pdf`  | PDF    | Charged twice, already refunded; no phone            | Billing, Resolved, null phone                                       |
+| `complaint_003_blender.txt`        | TXT    | Blender cracked; customer demands a manager          | Product Defect; status Open → **Escalated** by the business rule    |
+| `complaint_004_late_delivery.docx` | DOCX   | Express order 10 days late; order details in a table | Delivery, Open, DOCX table reading, refund request not promised     |
+| `complaint_005_compliment.pdf`     | PDF    | Thank-you note                                       | Not a complaint → **skipped** (JSON + management summary, no email) |
 
 ---
 
@@ -249,16 +254,17 @@ sample_output/
 
 ### Verified Windows execution (19 December 2026)
 
-| Measure | Actual result |
-|---|---|
-| Runtime | Python 3.12.10, Ollama llama3.2 |
-| pytest | 29 passed, 0 skipped, 0 failed (231.85 seconds) |
-| CLI | 5 files, 4 success, 1 skipped, 0 failed |
-| CLI elapsed time | 226.6 seconds with 2 workers |
-| Streamlit | 5 structured records, 4 emails, 5 summaries |
-| Streamlit email fallback | 2 of 4 drafts (002 and 004) |
-| Consolidated report | 5 rows, 15 columns |
+| Measure                  | Actual result                                   |
+| ------------------------ | ----------------------------------------------- |
+| Runtime                  | Python 3.12.10, Ollama llama3.2                 |
+| pytest                   | 29 passed, 0 skipped, 0 failed (231.85 seconds) |
+| CLI                      | 5 files, 4 success, 1 skipped, 0 failed         |
+| CLI elapsed time         | 226.6 seconds with 2 workers                    |
+| Streamlit                | 5 structured records, 4 emails, 5 summaries     |
+| Streamlit email fallback | 2 of 4 drafts (002 and 004)                     |
+| Consolidated report      | 5 rows, 15 columns                              |
 
+The demo video in `docs/` records a later run (20 December 2026, Python 3.14.2): 24 offline tests passed, and the CLI processed 5 files in 205.0 seconds with 4 workers (4 success, 1 skipped, 0 failed).
 The skipped document is positive feedback: its extraction and management summary are retained, and no complaint email is drafted. The two fallback emails were successful outputs. The test pass rate is not an AI accuracy metric. A source review identified unsupported wording in the raw broadband and blender emails; the reviewed examples correct it, but the source guardrail still needs improvement. No new LLM run was performed to assemble these examples.
 
 ---
